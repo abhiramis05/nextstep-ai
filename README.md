@@ -1,59 +1,86 @@
-# NextStep AI — Career Intelligence & Guidance Platform
+# 🚀 NextStep AI — Career Intelligence & Guidance Platform
 
-Streamlit web application for **NextStep AI**:
+**NextStep AI** is an end-to-end AI-powered career guidance web application built with **Streamlit**, **DistilBERT**, **Sentence Transformers**, **RAG (Retrieval-Augmented Generation)**, and **Google Gemini**.
 
-- `app.py` — Attractive Streamlit UI (resume upload, DistilBERT classification, skill pills, semantic job matching, Gemini roadmap, and RAG career mentor chat)
-- `core.py` — Model loading, preprocessing, skill extraction, job recommendation, RAG retrieval, and Gemini integration
-- `requirements.txt` — Python dependencies
-- `.streamlit/config.toml` — Theme configuration
-- `.gitattributes` — Git LFS rules so large model weights (`*.safetensors`, `*.pt`, `*.pkl`) can be pushed to GitHub
+Upload a resume (`.pdf`, `.docx`, or `.txt`) or paste resume text to classify your career domain, extract technical & domain skills, match with relevant jobs, analyze skill gaps, generate a personalized week-by-week learning roadmap, and chat with an AI career mentor.
 
 ---
 
-## Deploy via GitHub + Streamlit Community Cloud (Free 24/7 Website)
+## ✨ Key Features
 
-### Step 1: Export your trained model & job data from Google Colab
-Run this in a new cell at the bottom of your Colab notebook:
+- **📄 Multi-Format Resume Parsing:** Extracts and normalizes text from PDF, DOCX, and TXT resumes.
+- **🧠 Career Domain Classification (DistilBERT):** Predicts the top-3 matching career categories with confidence scores using a fine-tuned `distilbert-base-uncased` classifier (`83.49%` accuracy).
+- **🏷️ Automated Skill Extraction:** Identifies normalized technical, analytical, and business skills using boundary-aware pattern matching.
+- **🎯 Semantic Job Matching & Skill Gap Analysis:** Matches resumes against 5,000 indexed job postings using `all-MiniLM-L6-v2` embeddings and cosine similarity, highlighting **Matched Skills**, **Missing Skills**, and **Skill Coverage (%)**.
+- **🗺️ Personalized Career Roadmap (Gemini AI):** Generates a structured 4–12 week learning plan, portfolio project ideas, and interview checklist via `gemini-3.5-flash-lite` (with downloadable `.md` export and offline fallback).
+- **💬 AI Career Assistant (RAG):** Interactive chat grounded in retrieved career guidance documents and the candidate's extracted profile.
 
-```python
-import os, joblib, torch
+---
 
-EXPORT_DIR = "/content/drive/MyDrive/nextstep_ai_app"
-os.makedirs(EXPORT_DIR, exist_ok=True)
+## 🛠️ Tech Stack
 
-trainer.save_model(f"{EXPORT_DIR}/nextstep_distilbert_clf")
-tokenizer.save_pretrained(f"{EXPORT_DIR}/nextstep_distilbert_clf")
-joblib.dump(le, f"{EXPORT_DIR}/label_encoder.joblib")
-jobs_pool[["jobtitle", "company", "joblocation_address", "experience", "extracted_skills", "job_text"]].to_pickle(f"{EXPORT_DIR}/jobs_pool.pkl")
-torch.save(job_embeddings.cpu(), f"{EXPORT_DIR}/job_embeddings.pt")
-print("Exported all artifacts to:", EXPORT_DIR)
+| Layer | Technology |
+| :--- | :--- |
+| **Frontend UI** | Streamlit |
+| **Classification Model** | PyTorch, Hugging Face `transformers` (Fine-tuned DistilBERT) |
+| **Semantic Search & RAG** | `sentence-transformers` (`all-MiniLM-L6-v2`) |
+| **Generative AI** | Google GenAI SDK (`google-genai`, `gemini-3.5-flash-lite`) |
+| **Document Parsing** | `pypdf`, `python-docx` |
+| **Data & Serialization** | `pandas`, `numpy`, `scikit-learn`, `joblib` |
+
+---
+
+## 📁 Project Structure
+
+```text
+nextstep-ai/
+├── app.py                      # Streamlit web application & UI
+├── core.py                     # NLP, skill gap, RAG, and Gemini pipeline
+├── requirements.txt            # Python dependencies
+├── NextStepAI_Complete.ipynb   # End-to-end training & experimentation notebook
+├── .streamlit/config.toml        # Streamlit UI theme
+├── nextstep_distilbert_clf/    # Fine-tuned DistilBERT model & tokenizer (Git LFS)
+├── label_encoder.joblib        # Saved category label encoder
+├── jobs_pool.pkl               # Preprocessed job listings dataset (Git LFS)
+└── job_embeddings.pt           # Precomputed job embeddings tensor (Git LFS)
 ```
 
-Download the `nextstep_ai_app` folder from Google Drive (`MyDrive/nextstep_ai_app/`) and copy its contents (`nextstep_distilbert_clf/`, `label_encoder.joblib`, `jobs_pool.pkl`, `job_embeddings.pt`) directly into this project folder (`C:\Users\vinod\.gemini\antigravity\scratch\nextstep-ai\`).
+---
 
-### Step 2: Create a GitHub repository & push
-1. Go to https://github.com/new, enter a repository name (for example `nextstep-ai`), keep it **Public**, and click **Create repository** (do not initialize with README).
-2. In this folder, run the commands GitHub shows (or ask your assistant to push after you paste your repo URL):
+## 🚀 Run Locally
 
-```powershell
-git add .
-git commit -m "Add exported DistilBERT model and job embeddings"
-git branch -M main
-git remote add origin https://github.com/<YOUR_USERNAME>/nextstep-ai.git
-git push -u origin main
-```
+1. **Clone the repository** (requires [Git LFS](https://git-lfs.com/) for model files):
+   ```bash
+   git lfs install
+   git clone https://github.com/abhiramis05/nextstep-ai.git
+   cd nextstep-ai
+   ```
 
-### Step 3: Deploy on Streamlit Community Cloud
-1. Go to https://share.streamlit.io and sign in with GitHub.
-2. Click **Create app** → **Deploy a public app from GitHub**.
-3. Choose:
-   - **Repository:** `<YOUR_USERNAME>/nextstep-ai`
-   - **Branch:** `main`
-   - **Main file path:** `app.py`
-4. Open **Advanced settings → Secrets** and paste:
+2. **Install dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-```toml
-GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"
-```
+3. **Set your Gemini API key** *(optional — offline fallback works without it)*:
+   ```bash
+   # Windows PowerShell
+   $env:GEMINI_API_KEY="your-gemini-api-key"
+   ```
 
-5. Click **Deploy!** Wait a few minutes for dependencies to install, and your app will be live on a permanent `https://...streamlit.app` URL.
+4. **Launch the app:**
+   ```bash
+   streamlit run app.py
+   ```
+
+---
+
+## ☁️ Deploy on Streamlit Community Cloud
+
+1. Push this repository to GitHub (with Git LFS enabled).
+2. Open [share.streamlit.io](https://share.streamlit.io) and click **Create app**.
+3. Select repository `abhiramis05/nextstep-ai`, branch `main`, and main file `app.py`.
+4. Under **Advanced settings → Secrets**, add:
+   ```toml
+   GEMINI_API_KEY = "your-gemini-api-key"
+   ```
+5. Click **Deploy**.
