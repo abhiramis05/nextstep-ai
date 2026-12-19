@@ -305,14 +305,21 @@ def main() -> None:
         top_n_jobs = st.slider("Top Job Recommendations", min_value=3, max_value=15, value=5)
         roadmap_weeks = st.slider("Roadmap Duration (Weeks)", min_value=4, max_value=12, value=8, step=2)
 
-        api_key_input = st.text_input(
-            "Gemini API Key (optional)",
-            value=get_setting("GEMINI_API_KEY"),
-            type="password",
-            help="Leave blank to use offline RAG & roadmap fallback.",
-        )
+        server_gemini_key = get_setting("GEMINI_API_KEY")
+        user_gemini_key = ""
+        if server_gemini_key:
+            st.success("Gemini AI: **Active**")
+        else:
+            st.info("Gemini AI: **Offline fallback** *(add `GEMINI_API_KEY` in Secrets to enable)*")
 
         with st.expander("Advanced Model Settings"):
+            if not server_gemini_key:
+                user_gemini_key = st.text_input(
+                    "Gemini API Key (optional)",
+                    value="",
+                    type="password",
+                    help="Used only for this session if no server key is set in Streamlit Secrets.",
+                )
             default_dir = os.environ.get("NEXTSTEP_ARTIFACTS_DIR", str(Path(__file__).resolve().parent))
             artifacts_dir = st.text_input(
                 "Model & Data Folder",
@@ -324,6 +331,8 @@ def main() -> None:
                 value=get_setting("MODEL_GDRIVE_URL"),
                 help="Shared Google Drive folder or zip link if model files are not local.",
             )
+
+        api_key_input = server_gemini_key or user_gemini_key.strip()
 
         st.divider()
         try:
