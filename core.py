@@ -143,7 +143,7 @@ CATEGORY_DESCRIPTIONS = {
     "FITNESS": "fitness, personal trainer, gym, strength training, nutrition, wellness, yoga, athletic coaching, exercise physiology, kinesiology, sports",
     "HEALTHCARE": "healthcare, medical, nursing, hospital, clinical, patient care, pharmacy, doctor, physician, diagnosis, EMR, public health, therapy",
     "HR": "human resources, recruitment, talent acquisition, onboarding, payroll, employee relations, performance management, HRIS, compensation, benefits, training",
-    "INFORMATION-TECHNOLOGY": "information technology, software engineering, software development, programming, Java, Python, JavaScript, SQL, MySQL, databases, web development, REST API, cloud, AWS, Docker, DevOps, machine learning, AI, NLP, data science, data analytics, software testing, manual testing, automation testing, Selenium, TestNG, QA, cybersecurity, networking, system administration",
+    "INFORMATION-TECHNOLOGY": "information technology, software engineering, software development, programming, Java, Python, JavaScript, HTML, CSS, Flask, Django, React, SQL, MySQL, PostgreSQL, databases, web development, REST API, Git, GitHub, cloud, AWS, Docker, DevOps, machine learning, deep learning, AI, NLP, data science, data analyst, data analysis, data analytics, data visualization, data cleaning, exploratory data analysis, business intelligence, Pandas, NumPy, Matplotlib, Seaborn, Scikit-Learn, Power BI, Tableau, Excel dashboards, software testing, manual testing, automation testing, Selenium, TestNG, QA, cybersecurity, networking, system administration",
     "PUBLIC-RELATIONS": "public relations, media relations, press releases, corporate communications, crisis communications, brand reputation, event publicity, spokesperson",
     "SALES": "sales, retail sales, account executive, territory sales, closing deals, quota, CRM, Salesforce, pipeline management, negotiation, merchandising",
     "TEACHER": "school teacher, classroom instruction, curriculum design, lesson planning, lecturing, professor, tutoring, pedagogy, academic grading, syllabus, student mentoring, primary education, secondary education",
@@ -342,7 +342,7 @@ def predict_resume_category_detailed(
     embed_model: SentenceTransformer | None = None,
     category_embeddings: torch.Tensor | None = None,
     candidate_skills: list[str] | None = None,
-    semantic_temp: float = 0.08,
+    semantic_temp: float = 0.06,
 ) -> dict[str, Any]:
     """Predict top-k resume categories using confidence-gated DistilBERT + semantic prototypes.
 
@@ -377,15 +377,15 @@ def predict_resume_category_detailed(
     top2_prob = raw_top_probs[1].item() if len(raw_top_probs) > 1 else 0.0
     margin = top1_prob - top2_prob
 
-    if top1_prob >= 0.55 and margin >= 0.20:
+    if top1_prob >= 0.70 and margin >= 0.35:
         confidence_level = "High"
-        bert_weight = 0.85
-    elif top1_prob < 0.30 or margin < 0.08:
+        bert_weight = 0.80
+    elif top1_prob < 0.45 or margin < 0.20:
         confidence_level = "Low"
-        bert_weight = 0.25
+        bert_weight = 0.15
     else:
         confidence_level = "Moderate"
-        bert_weight = 0.55
+        bert_weight = 0.40
 
     used_hybrid = embed_model is not None and category_embeddings is not None
     if used_hybrid:
