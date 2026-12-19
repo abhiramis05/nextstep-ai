@@ -1,4 +1,4 @@
-"""Attractive Streamlit web interface for NextStep AI."""
+"""Polished Streamlit web interface for NextStep AI."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ import pandas as pd
 import streamlit as st
 
 from core import (
+    build_analysis_report_md,
     build_gemini_client,
     career_assistant_rag,
     extract_text_from_bytes,
     generate_career_roadmap,
     load_artifacts,
-    predict_resume_category,
+    predict_resume_category_detailed,
     recommend_with_skill_gap,
 )
 
@@ -29,102 +30,167 @@ Projects:
 CUSTOM_CSS = """
 <style>
     .block-container {
-        padding-top: 1.5rem;
+        padding-top: 1.4rem;
         padding-bottom: 3rem;
-        max-width: 1180px;
+        max-width: 1200px;
     }
     .hero-banner {
-        background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #0284c7 100%);
-        padding: 2rem 2.25rem;
-        border-radius: 18px;
-        color: #ffffff;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+        background: linear-gradient(135deg, #0b1220 0%, #172554 52%, #0369a1 100%);
+        border: 1px solid rgba(56, 189, 248, 0.25);
+        padding: 2rem 2.3rem;
+        border-radius: 20px;
+        color: #f8fafc;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 18px 40px rgba(2, 6, 23, 0.35);
     }
     .hero-badge {
         display: inline-block;
-        background: rgba(255, 255, 255, 0.16);
-        border: 1px solid rgba(255, 255, 255, 0.28);
-        padding: 0.25rem 0.75rem;
+        background: rgba(56, 189, 248, 0.16);
+        border: 1px solid rgba(125, 211, 252, 0.38);
+        color: #bae6fd;
+        padding: 0.28rem 0.85rem;
         border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        margin-bottom: 0.6rem;
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        margin-bottom: 0.7rem;
     }
     .hero-title {
-        font-size: 2.15rem;
+        font-size: 2.35rem;
         font-weight: 800;
-        margin: 0 0 0.4rem 0;
-        line-height: 1.2;
+        margin: 0 0 0.45rem 0;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
     }
     .hero-subtitle {
         font-size: 1rem;
-        opacity: 0.92;
+        color: rgba(241, 245, 249, 0.88);
         margin: 0;
-        max-width: 760px;
+        max-width: 780px;
+        line-height: 1.5;
     }
     .kpi-card {
-        background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        border-top: 4px solid #0ea5e9;
-        border-radius: 14px;
-        padding: 1rem 1.15rem;
+        background: linear-gradient(180deg, rgba(30, 41, 59, 0.85), rgba(15, 23, 42, 0.85));
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-top: 3px solid #38bdf8;
+        border-radius: 16px;
+        padding: 1.05rem 1.2rem;
         margin-bottom: 0.75rem;
+        box-shadow: 0 8px 22px rgba(2, 6, 23, 0.22);
     }
     .kpi-label {
-        font-size: 0.78rem;
+        font-size: 0.74rem;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        opacity: 0.75;
-        margin-bottom: 0.25rem;
-        font-weight: 600;
+        letter-spacing: 0.07em;
+        color: rgba(203, 213, 225, 0.78);
+        margin-bottom: 0.3rem;
+        font-weight: 700;
     }
     .kpi-value {
-        font-size: 1.35rem;
-        font-weight: 700;
+        font-size: 1.32rem;
+        font-weight: 800;
         line-height: 1.25;
+        color: #f8fafc;
         word-break: break-word;
+    }
+    .kpi-sub {
+        font-size: 0.78rem;
+        color: rgba(148, 163, 184, 0.9);
+        margin-top: 0.2rem;
+    }
+    .panel-card {
+        background: rgba(30, 41, 59, 0.45);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 16px;
+        padding: 1.2rem 1.35rem;
+        margin-bottom: 1rem;
     }
     .skill-pill {
         display: inline-block;
-        padding: 0.28rem 0.72rem;
+        padding: 0.3rem 0.75rem;
         border-radius: 999px;
         font-size: 0.82rem;
         font-weight: 600;
-        margin: 0.2rem 0.28rem 0.2rem 0;
+        margin: 0.2rem 0.3rem 0.2rem 0;
     }
     .pill-blue {
-        background: rgba(14, 165, 233, 0.14);
-        color: #0284c7;
-        border: 1px solid rgba(14, 165, 233, 0.35);
+        background: rgba(56, 189, 248, 0.14);
+        color: #7dd3fc;
+        border: 1px solid rgba(56, 189, 248, 0.36);
     }
     .pill-green {
         background: rgba(16, 185, 129, 0.14);
-        color: #059669;
-        border: 1px solid rgba(16, 185, 129, 0.35);
+        color: #6ee7b7;
+        border: 1px solid rgba(16, 185, 129, 0.38);
     }
     .pill-amber {
-        background: rgba(245, 158, 11, 0.15);
-        color: #d97706;
+        background: rgba(245, 158, 11, 0.14);
+        color: #fcd34d;
         border: 1px solid rgba(245, 158, 11, 0.38);
     }
+    .pill-slate {
+        background: rgba(148, 163, 184, 0.15);
+        color: #e2e8f0;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+    }
     .job-card {
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        border-radius: 14px;
-        padding: 1.1rem 1.25rem;
-        margin-bottom: 0.9rem;
-        background: rgba(148, 163, 184, 0.05);
+        background: linear-gradient(180deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.7));
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-left: 4px solid #0ea5e9;
+        border-radius: 15px;
+        padding: 1.1rem 1.3rem;
+        margin-bottom: 0.65rem;
+    }
+    .job-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+        margin-bottom: 0.25rem;
     }
     .job-title {
         font-size: 1.12rem;
         font-weight: 700;
-        margin-bottom: 0.2rem;
+        color: #f8fafc;
     }
     .job-meta {
-        font-size: 0.9rem;
-        opacity: 0.82;
-        margin-bottom: 0.65rem;
+        font-size: 0.89rem;
+        color: rgba(203, 213, 225, 0.82);
+    }
+    .status-badge {
+        display: inline-block;
+        padding: 0.2rem 0.65rem;
+        border-radius: 999px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+    }
+    .badge-high {
+        background: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+        border: 1px solid rgba(16, 185, 129, 0.42);
+    }
+    .badge-mid {
+        background: rgba(56, 189, 248, 0.18);
+        color: #7dd3fc;
+        border: 1px solid rgba(56, 189, 248, 0.42);
+    }
+    .badge-low {
+        background: rgba(245, 158, 11, 0.18);
+        color: #fcd34d;
+        border: 1px solid rgba(245, 158, 11, 0.42);
+    }
+    .section-divider {
+        margin: 0.5rem 0 1rem 0;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 0.4rem;
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 10px 10px 0 0;
+        padding: 0.55rem 1.05rem;
+        font-weight: 600;
     }
 </style>
 """
@@ -150,28 +216,54 @@ def render_skill_pills(skills: list[str], variant: str = "blue", empty_msg: str 
     """Render a list of skills as styled HTML pill badges."""
     if not skills:
         return f"<span style='opacity:0.7;font-size:0.9rem;'>{html.escape(empty_msg)}</span>"
-    cls = {"blue": "pill-blue", "green": "pill-green", "amber": "pill-amber"}.get(variant, "pill-blue")
+    cls = {
+        "blue": "pill-blue",
+        "green": "pill-green",
+        "amber": "pill-amber",
+        "slate": "pill-slate",
+    }.get(variant, "pill-blue")
     return "".join(
         f"<span class='skill-pill {cls}'>{html.escape(str(skill))}</span>"
         for skill in skills
     )
 
 
-def render_kpi_card(label: str, value: str) -> None:
+def render_kpi_card(label: str, value: str, subtext: str = "", accent: str = "#38bdf8") -> None:
+    sub_html = f"<div class='kpi-sub'>{html.escape(subtext)}</div>" if subtext else ""
     st.markdown(
         f"""
-        <div class="kpi-card">
+        <div class="kpi-card" style="border-top-color: {accent};">
             <div class="kpi-label">{html.escape(label)}</div>
             <div class="kpi-value">{html.escape(value)}</div>
+            {sub_html}
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
+def match_tier_badge(score_pct: float) -> tuple[str, str]:
+    """Return label and CSS class for a semantic job match percentage."""
+    if score_pct >= 65:
+        return "Strong Match", "badge-high"
+    if score_pct >= 50:
+        return "Good Match", "badge-mid"
+    return "Partial Match", "badge-low"
+
+
+def confidence_badge_html(level: str) -> str:
+    """Return an HTML status pill describing DistilBERT prediction confidence."""
+    if level == "High":
+        return "<span class='status-badge badge-high'>High DistilBERT Confidence</span>"
+    if level == "Moderate":
+        return "<span class='status-badge badge-mid'>Moderate Confidence &bull; Hybrid Balanced</span>"
+    return "<span class='status-badge badge-low'>Low BERT Confidence &bull; Semantic Refined</span>"
+
+
 def init_session_state() -> None:
     defaults = {
         "resume_text": "",
+        "pasted_text": "",
         "analysis": None,
         "roadmap_md": "",
         "roadmap_note": None,
@@ -196,11 +288,12 @@ def main() -> None:
     st.markdown(
         """
         <div class="hero-banner">
-            <div class="hero-badge">AI CAREER INTELLIGENCE &bull; DISTILBERT + RAG + GEMINI</div>
+            <div class="hero-badge">AI CAREER INTELLIGENCE &bull; HYBRID DISTILBERT + RAG + GEMINI</div>
             <div class="hero-title">NextStep AI</div>
             <p class="hero-subtitle">
-                Upload your resume to classify your career domain, discover semantic job matches,
-                analyze skill gaps, generate a week-by-week roadmap, and chat with your AI career mentor.
+                Upload your resume to classify your career domain with confidence-gated hybrid NLP,
+                discover semantic job matches, pinpoint skill gaps, generate a personalized roadmap,
+                and chat with your AI career mentor.
             </p>
         </div>
         """,
@@ -208,43 +301,51 @@ def main() -> None:
     )
 
     with st.sidebar:
-        st.header("Configuration")
-        default_dir = os.environ.get("NEXTSTEP_ARTIFACTS_DIR", str(Path(__file__).resolve().parent))
-        artifacts_dir = st.text_input(
-            "Model & Data Folder",
-            value=default_dir,
-            help="Folder containing nextstep_distilbert_clf/, label_encoder.joblib, jobs_pool.pkl, and job_embeddings.pt",
-        )
+        st.header("Settings")
+        top_n_jobs = st.slider("Top Job Recommendations", min_value=3, max_value=15, value=5)
+        roadmap_weeks = st.slider("Roadmap Duration (Weeks)", min_value=4, max_value=12, value=8, step=2)
+
         api_key_input = st.text_input(
             "Gemini API Key (optional)",
             value=get_setting("GEMINI_API_KEY"),
             type="password",
             help="Leave blank to use offline RAG & roadmap fallback.",
         )
-        gdrive_url_input = st.text_input(
-            "Google Drive Model Link (optional)",
-            value=get_setting("MODEL_GDRIVE_URL"),
-            help="Shared Google Drive folder or zip link if model files are not local.",
-        )
-        top_n_jobs = st.slider("Top Job Recommendations", min_value=3, max_value=15, value=5)
-        roadmap_weeks = st.slider("Roadmap Duration (Weeks)", min_value=4, max_value=12, value=8, step=2)
+
+        with st.expander("Advanced Model Settings"):
+            default_dir = os.environ.get("NEXTSTEP_ARTIFACTS_DIR", str(Path(__file__).resolve().parent))
+            artifacts_dir = st.text_input(
+                "Model & Data Folder",
+                value=default_dir,
+                help="Folder containing nextstep_distilbert_clf/, label_encoder.joblib, jobs_pool.pkl, and job_embeddings.pt",
+            )
+            gdrive_url_input = st.text_input(
+                "Google Drive Model Link (optional)",
+                value=get_setting("MODEL_GDRIVE_URL"),
+                help="Shared Google Drive folder or zip link if model files are not local.",
+            )
 
         st.divider()
         try:
             artifacts = cached_load_artifacts(artifacts_dir, gdrive_url_input)
             st.success(
-                f"Models ready on **{artifacts['device'].upper()}** "
-                f"({len(artifacts['jobs_pool']):,} jobs indexed)"
+                f"Models ready on **{artifacts['device'].upper()}**  \n"
+                f"**{len(artifacts['jobs_pool']):,}** jobs indexed &bull; **24** career domains"
             )
         except Exception as err:  # noqa: BLE001
             st.error("Model files not found yet.")
             st.caption(str(err))
             artifacts = None
 
+        st.caption(
+            "Powered by fine-tuned **DistilBERT**, **all-MiniLM-L6-v2** semantic search, "
+            "and **Google Gemini**."
+        )
+
     if artifacts is None:
         st.warning(
-            "Export your trained model and job embeddings from Colab first (see the setup guide), "
-            "or point **Model & Data Folder** in the sidebar to the folder containing them."
+            "Export your trained model and job embeddings from Colab first, "
+            "or point **Model & Data Folder** under **Advanced Model Settings** to the folder containing them."
         )
         st.stop()
 
@@ -253,7 +354,7 @@ def main() -> None:
     st.subheader("1. Provide Your Resume")
     tab_upload, tab_paste = st.tabs(["Upload Resume File", "Paste Resume Text"])
 
-    candidate_input_text = ""
+    uploaded_text = ""
     with tab_upload:
         uploaded = st.file_uploader(
             "Choose a PDF, DOCX, or TXT resume",
@@ -262,24 +363,42 @@ def main() -> None:
         )
         if uploaded is not None:
             try:
-                candidate_input_text = extract_text_from_bytes(uploaded.name, uploaded.getvalue())
-                st.success(f"Loaded **{uploaded.name}** ({len(candidate_input_text):,} characters extracted).")
+                uploaded_text = extract_text_from_bytes(uploaded.name, uploaded.getvalue())
+                if len(uploaded_text) < 50:
+                    st.warning(
+                        f"Loaded **{uploaded.name}**, but only {len(uploaded_text)} characters were extracted. "
+                        "If this is a scanned/image PDF, paste your resume text in the **Paste Resume Text** tab."
+                    )
+                else:
+                    st.success(f"Loaded **{uploaded.name}** ({len(uploaded_text):,} characters extracted).")
             except Exception as exc:  # noqa: BLE001
                 st.error(f"Could not read file: {exc}")
 
     with tab_paste:
-        col_sample, _ = st.columns([1, 3])
+        col_sample, col_clear, _ = st.columns([1.3, 0.9, 2.8])
         with col_sample:
             if st.button("Load Sample Resume", use_container_width=True):
-                st.session_state["resume_text"] = SAMPLE_RESUME
+                st.session_state["pasted_text"] = SAMPLE_RESUME
+        with col_clear:
+            if st.button("Clear Text", use_container_width=True):
+                st.session_state["pasted_text"] = ""
         pasted = st.text_area(
             "Paste your resume text here",
-            value=st.session_state["resume_text"],
+            key="pasted_text",
             height=180,
             placeholder="Paste resume summary, skills, projects, and experience...",
         )
-        if pasted.strip():
-            candidate_input_text = pasted.strip()
+        pasted_text = pasted.strip()
+
+    if uploaded_text and pasted_text:
+        input_source = st.radio(
+            "Both a file and pasted text are provided — choose which to analyze:",
+            options=["Uploaded file", "Pasted text"],
+            horizontal=True,
+        )
+        candidate_input_text = uploaded_text if input_source == "Uploaded file" else pasted_text
+    else:
+        candidate_input_text = uploaded_text or pasted_text
 
     analyze_clicked = st.button("Analyze My Career Fit", type="primary", use_container_width=True)
 
@@ -288,14 +407,7 @@ def main() -> None:
         if not active_text:
             st.warning("Please upload a resume file or paste resume text first.")
         else:
-            with st.spinner("Running DistilBERT classifier, skill extractor, and semantic job matcher..."):
-                pred_cat, top3_preds = predict_resume_category(
-                    active_text,
-                    artifacts["tokenizer"],
-                    artifacts["dl_model"],
-                    artifacts["label_encoder"],
-                    top_k=3,
-                )
+            with st.spinner("Running hybrid DistilBERT + semantic classifier, skill extractor, and job matcher..."):
                 skills, recs_df = recommend_with_skill_gap(
                     active_text,
                     artifacts["embed_model"],
@@ -303,14 +415,26 @@ def main() -> None:
                     artifacts["job_embeddings"],
                     top_n=top_n_jobs,
                 )
+                pred_details = predict_resume_category_detailed(
+                    active_text,
+                    artifacts["tokenizer"],
+                    artifacts["dl_model"],
+                    artifacts["label_encoder"],
+                    top_k=3,
+                    embed_model=artifacts["embed_model"],
+                    category_embeddings=artifacts.get("category_embeddings"),
+                    candidate_skills=skills,
+                )
                 st.session_state["resume_text"] = active_text
                 st.session_state["analysis"] = {
-                    "pred_category": pred_cat,
-                    "top3_preds": top3_preds,
+                    "pred_category": pred_details["pred_category"],
+                    "top3_preds": pred_details["top_predictions"],
+                    "pred_details": pred_details,
                     "skills": skills,
                     "recs_df": recs_df,
                 }
                 st.session_state["roadmap_md"] = ""
+                st.session_state["roadmap_note"] = None
                 st.session_state["chat_history"] = []
 
     analysis = st.session_state["analysis"]
@@ -320,20 +444,49 @@ def main() -> None:
 
     pred_category: str = analysis["pred_category"]
     top3_preds: list[tuple[str, float]] = analysis["top3_preds"]
+    pred_details: dict | None = analysis.get("pred_details")
     candidate_skills: list[str] = analysis["skills"]
     recs_df: pd.DataFrame = analysis["recs_df"]
     best_job = recs_df.iloc[0]
 
     st.divider()
     k1, k2, k3, k4 = st.columns(4)
+    conf_sub = (
+        f"{pred_details['confidence_level']} BERT confidence"
+        if pred_details and pred_details.get("used_hybrid")
+        else "DistilBERT prediction"
+    )
     with k1:
-        render_kpi_card("Predicted Domain", pred_category.title())
+        render_kpi_card("Predicted Domain", pred_category.title(), conf_sub, "#38bdf8")
     with k2:
-        render_kpi_card("Classifier Confidence", f"{top3_preds[0][1]:.1f}%")
+        render_kpi_card(
+            "Hybrid Score",
+            f"{top3_preds[0][1]:.1f}%",
+            f"Runner-up: {top3_preds[1][0].title()} ({top3_preds[1][1]:.1f}%)" if len(top3_preds) > 1 else "",
+            "#818cf8",
+        )
     with k3:
-        render_kpi_card("Skills Detected", str(len(candidate_skills)))
+        render_kpi_card("Skills Detected", str(len(candidate_skills)), "Across technical & domain tags", "#10b981")
     with k4:
-        render_kpi_card("Top Job Match", f"{best_job['Match Score (%)']:.1f}%")
+        render_kpi_card("Top Job Match", f"{best_job['Match Score (%)']:.1f}%", best_job["Job Title"][:34], "#f59e0b")
+
+    report_md = build_analysis_report_md(
+        pred_category=pred_category,
+        top3_preds=top3_preds,
+        candidate_skills=candidate_skills,
+        recs_df=recs_df,
+        pred_details=pred_details,
+        roadmap_md=st.session_state["roadmap_md"],
+    )
+    dl_col, _ = st.columns([1.4, 3.6])
+    with dl_col:
+        st.download_button(
+            "Download Full Career Report (.md)",
+            data=report_md,
+            file_name="nextstep_career_report.md",
+            mime="text/markdown",
+            use_container_width=True,
+        )
 
     tab_overview, tab_jobs, tab_roadmap, tab_chat = st.tabs(
         [
@@ -345,7 +498,7 @@ def main() -> None:
     )
 
     with tab_overview:
-        left_col, right_col = st.columns([1.2, 1])
+        left_col, right_col = st.columns([1.15, 1])
         with left_col:
             st.markdown("#### Extracted Skills")
             st.markdown(
@@ -356,22 +509,64 @@ def main() -> None:
                 ),
                 unsafe_allow_html=True,
             )
+            st.write("")
             with st.expander("Preview Extracted Resume Text"):
                 st.write(st.session_state["resume_text"])
 
         with right_col:
             st.markdown("#### Top-3 Predicted Career Categories")
-            for cat_name, conf in top3_preds:
-                st.write(f"**{cat_name.title()}** — {conf:.2f}%")
+            if pred_details and pred_details.get("used_hybrid"):
+                st.markdown(confidence_badge_html(pred_details["confidence_level"]), unsafe_allow_html=True)
+                st.write("")
+
+            for rank, (cat_name, conf) in enumerate(top3_preds, start=1):
+                st.write(f"**#{rank} {cat_name.title()}** — `{conf:.2f}%`")
                 st.progress(min(max(conf / 100.0, 0.0), 1.0))
 
+            if pred_details and pred_details.get("used_hybrid"):
+                bert_pct = int(round(pred_details["bert_weight"] * 100))
+                sem_pct = 100 - bert_pct
+                st.caption(
+                    f"Adaptive weighting: **{bert_pct}% DistilBERT** / **{sem_pct}% Semantic Domain Match**"
+                )
+                with st.expander("Compare Models (Hybrid vs Raw DistilBERT vs Semantic)"):
+                    rows = []
+                    for i in range(max(len(top3_preds), len(pred_details["raw_distilbert_top"]), len(pred_details["semantic_top"]))):
+                        h = top3_preds[i] if i < len(top3_preds) else ("—", 0.0)
+                        b = pred_details["raw_distilbert_top"][i] if i < len(pred_details["raw_distilbert_top"]) else ("—", 0.0)
+                        s = pred_details["semantic_top"][i] if i < len(pred_details["semantic_top"]) else ("—", 0.0)
+                        rows.append(
+                            {
+                                "Rank": f"#{i + 1}",
+                                "Hybrid Final": f"{h[0].title()} ({h[1]:.1f}%)" if h[0] != "—" else "—",
+                                "Raw DistilBERT": f"{b[0].title()} ({b[1]:.1f}%)" if b[0] != "—" else "—",
+                                "Semantic Match": f"{s[0].title()} ({s[1]:.1f}%)" if s[0] != "—" else "—",
+                            }
+                        )
+                    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+                    if pred_details["confidence_level"] == "Low":
+                        st.caption(
+                            "Raw DistilBERT had low confidence because this resume format differs from its "
+                            "training dataset (`Resume.csv`). Semantic matching stabilized the final prediction."
+                        )
+
     with tab_jobs:
+        st.markdown("#### Match Overview Chart")
+        chart_df = recs_df.copy()
+        chart_df["Role"] = [f"#{i + 1} {t[:24]}" for i, t in enumerate(chart_df["Job Title"])]
+        chart_df = chart_df.set_index("Role")[["Match Score (%)", "Skill Coverage (%)"]]
+        st.bar_chart(chart_df, height=260)
+
         st.markdown("#### Semantic Job Recommendations & Skill Gap Analysis")
         for idx, row in recs_df.iterrows():
+            tier_label, tier_cls = match_tier_badge(row["Match Score (%)"])
             st.markdown(
                 f"""
                 <div class="job-card">
-                    <div class="job-title">#{idx + 1} &bull; {html.escape(row['Job Title'])}</div>
+                    <div class="job-header">
+                        <div class="job-title">#{idx + 1} &bull; {html.escape(row['Job Title'])}</div>
+                        <span class="status-badge {tier_cls}">{tier_label} &bull; {row['Match Score (%)']:.1f}%</span>
+                    </div>
                     <div class="job-meta">
                         <strong>{html.escape(row['Company'])}</strong> &bull;
                         {html.escape(row['Location'])} &bull;
@@ -404,13 +599,19 @@ def main() -> None:
                 )
             st.write("")
 
-        with st.expander("View Summary Table"):
+        with st.expander("View & Export Summary Table"):
             display_df = recs_df[
-                ["Job Title", "Company", "Location", "Match Score (%)", "Skill Coverage (%)", "Matched Skills", "Missing Skills"]
+                ["Job Title", "Company", "Location", "Experience", "Match Score (%)", "Skill Coverage (%)", "Matched Skills", "Missing Skills"]
             ].copy()
             display_df["Matched Skills"] = display_df["Matched Skills"].apply(lambda x: ", ".join(x))
             display_df["Missing Skills"] = display_df["Missing Skills"].apply(lambda x: ", ".join(x))
             st.dataframe(display_df, use_container_width=True, hide_index=True)
+            st.download_button(
+                "Download Job Matches (.csv)",
+                data=display_df.to_csv(index=False),
+                file_name="nextstep_job_matches.csv",
+                mime="text/csv",
+            )
 
     with tab_roadmap:
         st.markdown("#### Personalized Career Roadmap Generator")

@@ -122,11 +122,46 @@ CAREER_KNOWLEDGE_BASE = [
     },
 ]
 
+CATEGORY_DESCRIPTIONS = {
+    "ACCOUNTANT": "accounting, auditing, bookkeeping, taxation, GST, accounts payable, accounts receivable, balance sheet, ledger, CPA, Tally, financial statements",
+    "ADVOCATE": "law, legal counsel, litigation, attorney, court, contracts, compliance, jurisprudence, legal research, corporate law, advocate",
+    "AGRICULTURE": "agriculture, farming, agronomy, crop science, soil, irrigation, livestock, dairy, horticulture, harvesting, fertilizer, pesticide, rural development",
+    "APPAREL": "fashion, apparel, garment, textile, merchandising, tailoring, clothing production, pattern making, sewing, retail fashion, fabric",
+    "ARTS": "fine arts, painting, sculpture, drawing, theater, acting, music, dance, museum, art gallery, performing arts, visual arts, creative writing, art history",
+    "AUTOMOBILE": "automobile, automotive engineering, vehicles, cars, engines, diagnostics, dealership, auto repair, mechanic, powertrain, transmission",
+    "AVIATION": "aviation, aircraft, pilot, aerospace, flight operations, airline, airport, air traffic, avionics, cabin crew, aircraft maintenance",
+    "BANKING": "banking, retail banking, credit risk, loans, mortgages, underwriting, KYC, branch operations, treasury, commercial banking, financial institution",
+    "BPO": "business process outsourcing, call center, voice process, customer support, telecalling, back office, helpdesk, KPO, SLA, client escalation",
+    "BUSINESS-DEVELOPMENT": "business development, lead generation, partnerships, B2B sales, client acquisition, revenue growth, proposals, market expansion, key accounts",
+    "CHEF": "chef, culinary, cooking, kitchen management, menu planning, food preparation, baking, pastry, food safety, restaurant, catering, hospitality",
+    "CONSTRUCTION": "construction, civil site, contractor, structural building, concrete, surveying, project site, OSHA safety, estimation, heavy equipment, masonry",
+    "CONSULTANT": "consulting, management consulting, advisory, strategy, process improvement, client engagements, business transformation, stakeholder workshops",
+    "DESIGNER": "graphic design, UI UX design, interior design, industrial design, Figma, Photoshop, Illustrator, branding, typography, layout, visual communication",
+    "DIGITAL-MEDIA": "digital media, social media, SEO, SEM, content creation, video editing, digital marketing, YouTube, podcast, web analytics, online campaigns",
+    "ENGINEERING": "mechanical engineering, electrical engineering, electronics, civil engineering, chemical engineering, CAD, SolidWorks, manufacturing, embedded systems, HVAC",
+    "FINANCE": "corporate finance, financial analysis, investment banking, budgeting, forecasting, valuation, portfolio management, risk management, equity research, CFO",
+    "FITNESS": "fitness, personal trainer, gym, strength training, nutrition, wellness, yoga, athletic coaching, exercise physiology, kinesiology, sports",
+    "HEALTHCARE": "healthcare, medical, nursing, hospital, clinical, patient care, pharmacy, doctor, physician, diagnosis, EMR, public health, therapy",
+    "HR": "human resources, recruitment, talent acquisition, onboarding, payroll, employee relations, performance management, HRIS, compensation, benefits, training",
+    "INFORMATION-TECHNOLOGY": "information technology, software engineering, software development, programming, Java, Python, JavaScript, SQL, MySQL, databases, web development, REST API, cloud, AWS, Docker, DevOps, machine learning, AI, NLP, data science, data analytics, software testing, manual testing, automation testing, Selenium, TestNG, QA, cybersecurity, networking, system administration",
+    "PUBLIC-RELATIONS": "public relations, media relations, press releases, corporate communications, crisis communications, brand reputation, event publicity, spokesperson",
+    "SALES": "sales, retail sales, account executive, territory sales, closing deals, quota, CRM, Salesforce, pipeline management, negotiation, merchandising",
+    "TEACHER": "school teacher, classroom instruction, curriculum design, lesson planning, lecturing, professor, tutoring, pedagogy, academic grading, syllabus, student mentoring, primary education, secondary education",
+}
+
+
+def normalize_extracted_text(text: str) -> str:
+    """Fix common PDF ligature and hyphenation artifacts before general cleaning."""
+    text = text.replace("\ufb01", "fi").replace("\ufb02", "fl").replace("\u00ad", "")
+    text = re.sub(r"([a-zA-Z])-\s*\n\s*([a-zA-Z])", r"\1\2", text)
+    return text
+
 
 def clean_text(text: str) -> str:
     """Normalize raw HTML, URLs, and whitespace while keeping readable text."""
     text = str(text)
     text = html.unescape(text)
+    text = normalize_extracted_text(text)
     text = text.lower()
     text = re.sub(r"<[^>]+>", " ", text)
     text = re.sub(r"http\S+|www\S+", " ", text)
@@ -151,7 +186,13 @@ def extract_text_from_bytes(file_name: str, file_bytes: bytes) -> str:
         raw = "\n".join(page.extract_text() or "" for page in reader.pages)
     elif ext == ".docx":
         doc = Document(io.BytesIO(file_bytes))
-        raw = "\n".join(p.text for p in doc.paragraphs)
+        parts = [p.text for p in doc.paragraphs if p.text.strip()]
+        for table in doc.tables:
+            for row in table.rows:
+                row_text = " | ".join(cell.text.strip() for cell in row.cells if cell.text.strip())
+                if row_text:
+                    parts.append(row_text)
+        raw = "\n".join(parts)
     elif ext == ".txt":
         raw = file_bytes.decode("utf-8", errors="ignore")
     else:
@@ -259,13 +300,25 @@ def load_artifacts(artifacts_dir: str | Path, gdrive_url: str | None = None) -> 
     jobs_pool = pd.read_pickle(jobs_pkl_path).reset_index(drop=True)
 
     if jobs_emb_pt_path.exists():
-        job_embeddings = torch.load(jobs_emb_pt_path, map_location=device)
+        try:
+            job_embeddings = torch.load(jobs_emb_pt_path, map_location=device, weights_only=True)
+        except TypeError:
+            job_embeddings = torch.load(jobs_emb_pt_path, map_location=device)
     else:
         job_embeddings = torch.tensor(np.load(jobs_emb_npy_path), dtype=torch.float32, device=device)
 
     embed_model = SentenceTransformer("all-MiniLM-L6-v2", device=device)
     kb_texts = [f"{doc['topic']}: {doc['content']}" for doc in CAREER_KNOWLEDGE_BASE]
     kb_embeddings = embed_model.encode(kb_texts, convert_to_tensor=True, normalize_embeddings=True)
+
+    category_labels = [str(c) for c in label_encoder.classes_]
+    category_texts = [
+        f"{label.replace('-', ' ')}: {CATEGORY_DESCRIPTIONS.get(label.upper(), label.replace('-', ' '))}"
+        for label in category_labels
+    ]
+    category_embeddings = embed_model.encode(
+        category_texts, convert_to_tensor=True, normalize_embeddings=True
+    )
 
     return {
         "tokenizer": tokenizer,
@@ -275,18 +328,29 @@ def load_artifacts(artifacts_dir: str | Path, gdrive_url: str | None = None) -> 
         "job_embeddings": job_embeddings,
         "embed_model": embed_model,
         "kb_embeddings": kb_embeddings,
+        "category_embeddings": category_embeddings,
         "device": device,
     }
 
 
-def predict_resume_category(
+def predict_resume_category_detailed(
     resume_text: str,
     tokenizer: Any,
     dl_model: Any,
     label_encoder: Any,
     top_k: int = 3,
-) -> tuple[str, list[tuple[str, float]]]:
-    """Predict top-k resume categories and confidence scores using fine-tuned DistilBERT."""
+    embed_model: SentenceTransformer | None = None,
+    category_embeddings: torch.Tensor | None = None,
+    candidate_skills: list[str] | None = None,
+    semantic_temp: float = 0.08,
+) -> dict[str, Any]:
+    """Predict top-k resume categories using confidence-gated DistilBERT + semantic prototypes.
+
+    When DistilBERT is confident (high top-1 probability and clear margin over top-2),
+    DistilBERT dominates. When DistilBERT is uncertain on out-of-distribution resumes
+    (e.g., shorter or modern PDFs where probabilities flatten out), semantic similarity
+    against all 24 domain prototypes stabilizes the prediction.
+    """
     cleaned = clean_for_clf(resume_text)
     inputs = tokenizer(
         cleaned,
@@ -300,15 +364,89 @@ def predict_resume_category(
 
     with torch.no_grad():
         logits = dl_model(**inputs).logits
-        probs = torch.softmax(logits, dim=1)[0]
+        bert_probs = torch.softmax(logits, dim=1)[0].detach().cpu()
 
-    k = min(top_k, len(probs))
-    top_probs, top_ids = torch.topk(probs, k=k)
+    k = min(top_k, len(bert_probs))
+    raw_top_probs, raw_top_ids = torch.topk(bert_probs, k=k)
+    raw_top_predictions = [
+        (str(label_encoder.inverse_transform([idx.item()])[0]), round(prob.item() * 100, 2))
+        for prob, idx in zip(raw_top_probs, raw_top_ids)
+    ]
+
+    top1_prob = raw_top_probs[0].item()
+    top2_prob = raw_top_probs[1].item() if len(raw_top_probs) > 1 else 0.0
+    margin = top1_prob - top2_prob
+
+    if top1_prob >= 0.55 and margin >= 0.20:
+        confidence_level = "High"
+        bert_weight = 0.85
+    elif top1_prob < 0.30 or margin < 0.08:
+        confidence_level = "Low"
+        bert_weight = 0.25
+    else:
+        confidence_level = "Moderate"
+        bert_weight = 0.55
+
+    used_hybrid = embed_model is not None and category_embeddings is not None
+    if used_hybrid:
+        skills_list = candidate_skills if candidate_skills is not None else extract_skills(resume_text)
+        query_text = resume_text
+        if skills_list:
+            query_text = f"{resume_text}\nSkills: {', '.join(skills_list)}"
+        resume_emb = embed_model.encode(query_text, convert_to_tensor=True, normalize_embeddings=True)
+        sim_scores = util.cos_sim(resume_emb, category_embeddings.to(resume_emb.device))[0].detach().cpu()
+        sem_probs = torch.softmax(sim_scores / semantic_temp, dim=0)
+
+        final_probs = bert_weight * bert_probs + (1.0 - bert_weight) * sem_probs
+        sem_top_probs, sem_top_ids = torch.topk(sem_probs, k=k)
+        semantic_top_predictions = [
+            (str(label_encoder.inverse_transform([idx.item()])[0]), round(prob.item() * 100, 2))
+            for prob, idx in zip(sem_top_probs, sem_top_ids)
+        ]
+    else:
+        bert_weight = 1.0
+        final_probs = bert_probs
+        semantic_top_predictions = []
+
+    top_probs, top_ids = torch.topk(final_probs, k=k)
     top_predictions = [
         (str(label_encoder.inverse_transform([idx.item()])[0]), round(prob.item() * 100, 2))
         for prob, idx in zip(top_probs, top_ids)
     ]
-    return top_predictions[0][0], top_predictions
+
+    return {
+        "pred_category": top_predictions[0][0],
+        "top_predictions": top_predictions,
+        "raw_distilbert_top": raw_top_predictions,
+        "semantic_top": semantic_top_predictions,
+        "confidence_level": confidence_level,
+        "bert_weight": round(bert_weight, 2),
+        "used_hybrid": used_hybrid,
+    }
+
+
+def predict_resume_category(
+    resume_text: str,
+    tokenizer: Any,
+    dl_model: Any,
+    label_encoder: Any,
+    top_k: int = 3,
+    embed_model: SentenceTransformer | None = None,
+    category_embeddings: torch.Tensor | None = None,
+    candidate_skills: list[str] | None = None,
+) -> tuple[str, list[tuple[str, float]]]:
+    """Predict top-k resume categories and confidence scores."""
+    result = predict_resume_category_detailed(
+        resume_text=resume_text,
+        tokenizer=tokenizer,
+        dl_model=dl_model,
+        label_encoder=label_encoder,
+        top_k=top_k,
+        embed_model=embed_model,
+        category_embeddings=category_embeddings,
+        candidate_skills=candidate_skills,
+    )
+    return result["pred_category"], result["top_predictions"]
 
 
 def recommend_with_skill_gap(
@@ -488,3 +626,71 @@ Provide a clear, actionable answer grounded in the candidate's skills and gaps."
             "sources": retrieved_docs,
             "warning": f"Gemini API fallback triggered: {exc}",
         }
+
+
+def build_analysis_report_md(
+    pred_category: str,
+    top3_preds: list[tuple[str, float]],
+    candidate_skills: list[str],
+    recs_df: pd.DataFrame,
+    pred_details: dict[str, Any] | None = None,
+    roadmap_md: str = "",
+) -> str:
+    """Build a downloadable Markdown summary of the full NextStep AI career analysis."""
+    lines = [
+        "# NextStep AI — Career Intelligence Report",
+        "",
+        "## 1. Career Domain Classification",
+        f"- **Predicted Category:** {pred_category.title()}",
+    ]
+    if pred_details and pred_details.get("used_hybrid"):
+        bert_pct = int(round(pred_details["bert_weight"] * 100))
+        sem_pct = 100 - bert_pct
+        lines.append(
+            f"- **Classifier Confidence:** {pred_details['confidence_level']} "
+            f"({bert_pct}% DistilBERT / {sem_pct}% Semantic Domain Match)"
+        )
+    lines.append(
+        "- **Top-3 Final Predictions:** "
+        + ", ".join(f"{name.title()} ({score:.2f}%)" for name, score in top3_preds)
+    )
+    if pred_details and pred_details.get("raw_distilbert_top"):
+        lines.append(
+            "- **Raw DistilBERT Top-3:** "
+            + ", ".join(f"{name.title()} ({score:.2f}%)" for name, score in pred_details["raw_distilbert_top"])
+        )
+    if pred_details and pred_details.get("semantic_top"):
+        lines.append(
+            "- **Semantic Domain Top-3:** "
+            + ", ".join(f"{name.title()} ({score:.2f}%)" for name, score in pred_details["semantic_top"])
+        )
+
+    lines.extend(
+        [
+            "",
+            "## 2. Extracted Skills",
+            ", ".join(candidate_skills) if candidate_skills else "None detected",
+            "",
+            "## 3. Top Recommended Jobs & Skill Gaps",
+        ]
+    )
+
+    for idx, row in recs_df.iterrows():
+        matched = ", ".join(row["Matched Skills"]) if row["Matched Skills"] else "None"
+        missing = ", ".join(row["Missing Skills"]) if row["Missing Skills"] else "None"
+        lines.extend(
+            [
+                "",
+                f"### #{idx + 1} — {row['Job Title']} ({row['Company']})",
+                f"- **Location:** {row['Location']} | **Experience:** {row['Experience']}",
+                f"- **Semantic Match Score:** {row['Match Score (%)']:.2f}% | **Skill Coverage:** {row['Skill Coverage (%)']:.2f}%",
+                f"- **Matched Skills:** {matched}",
+                f"- **Missing Skills:** {missing}",
+            ]
+        )
+
+    if roadmap_md.strip():
+        lines.extend(["", "## 4. Personalized Career Roadmap", "", roadmap_md.strip()])
+
+    lines.append("")
+    return "\n".join(lines)
