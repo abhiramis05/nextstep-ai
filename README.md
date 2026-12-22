@@ -74,13 +74,4 @@ nextstep-ai/
 
 ---
 
-## ☁️ Deploy on Streamlit Community Cloud
 
-1. Push this repository to GitHub (with Git LFS enabled).
-2. Open [share.streamlit.io](https://share.streamlit.io) and click **Create app**.
-3. Select repository `abhiramis05/nextstep-ai`, branch `main`, and main file `app.py`.
-4. Under **Advanced settings → Secrets**, add:
-   ```toml
-   GEMINI_API_KEY = "your-gemini-api-key"
-   ```
-5. Click **Deploy**.
